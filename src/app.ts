@@ -1,8 +1,7 @@
 import express from "express";
 import cors from "cors";
-
-import { AppRoutes } from "./routes/index.ts";
-import { globalErrorHandler } from "./middlewares/error.middleware.ts";
+import { AppRoutes } from "./routes";
+import { globalErrorHandler } from "./middlewares/error.middleware";
 
 const app = express();
 

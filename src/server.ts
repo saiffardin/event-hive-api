@@ -1,6 +1,6 @@
-import { env } from "./config/env.ts";
-import app from "./app.ts";
 import { Pool } from "pg";
+import { env } from "./config/env";
+import app from "./app";
 
 const main = () => {
   const pool = new Pool({

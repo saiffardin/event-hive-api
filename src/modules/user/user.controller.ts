@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { UserService } from "./user.service.ts";
+import { UserService } from "./user.service";
 
 const getAllUsers = async (req: Request, res: Response): Promise<void> => {
   const users = await UserService.getAllUsers();
