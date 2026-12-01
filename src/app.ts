@@ -1,7 +1,8 @@
 import express from "express";
 import cors from "cors";
 import { AppRoutes } from "./routes";
-import { globalErrorHandler } from "./middlewares/error.middleware";
+import { globalErrorHandler } from "./middlewares/globalErrorHandler";
+import { logger } from "./middlewares/logger";
 
 const app = express();
 
@@ -9,6 +10,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Logger middlewares
+app.use(logger);
 
 // Health check
 app.get("/health", (req, res) => {
