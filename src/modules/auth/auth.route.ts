@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { AuthController } from "./auth.controller";
 import { validateZodRequest } from "../../middlewares/validateZodRequest";
-import { signupZodSchema } from "./auth.validation";
+import { loginZodSchema, signupZodSchema } from "./auth.validation";
 
 const router = Router();
 
@@ -10,5 +10,7 @@ router.post(
   validateZodRequest(signupZodSchema),
   AuthController.signup,
 );
+
+router.post("/login", validateZodRequest(loginZodSchema), AuthController.login);
 
 export const AuthRoutes = router;

@@ -21,3 +21,13 @@ export const signupZodSchema = z.object({
 });
 
 export type SignupZodType = z.infer<typeof signupZodSchema>;
+
+export const loginZodSchema = z.object({
+  email: z.email({ error: "A valid email is required" }),
+
+  password: z
+    .string({ error: "Password is required" })
+    .min(1, "Password is required"),
+});
+
+export type LoginZodType = z.infer<typeof loginZodSchema>;

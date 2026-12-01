@@ -2,8 +2,9 @@ import bcrypt from "bcrypt";
 import { pool } from "../../config/db";
 import { AppError } from "../../utils/AppError";
 import { UserRole } from "../../constants/enums";
-import type { IPublicUser } from "./auth.interface";
-import type { SignupZodType } from "./auth.validation";
+import { generateToken } from "../../utils/jwtHelpers";
+import type { ILoginResponse, IPublicUser, IUser } from "./auth.interface";
+import type { LoginZodType, SignupZodType } from "./auth.validation";
 
 const SALT_ROUNDS = 10;
 
@@ -30,6 +31,36 @@ const signup = async (payload: SignupZodType): Promise<IPublicUser> => {
   return result.rows[0]!;
 };
 
+const login = async (payload: LoginZodType): Promise<ILoginResponse> => {
+  const { email, password } = payload;
+
+  const result = await pool.query<IUser>(
+    `SELECT id, name, email, password, role FROM users WHERE email = $1`,
+    [email],
+  );
+  const user = result.rows[0];
+
+  const isPasswordValid =
+    user !== undefined && (await bcrypt.compare(password, user.password));
+
+  if (!user || !isPasswordValid) {
+    throw new AppError(401, "Invalid email or password");
+  }
+
+  const token = generateToken({ id: user.id, role: user.role });
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    },
+  };
+};
+
 export const AuthService = {
   signup,
+  login,
 };
