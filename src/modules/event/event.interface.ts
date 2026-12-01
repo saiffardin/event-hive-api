@@ -1,3 +1,5 @@
+import type { IUser } from "../auth/auth.interface";
+
 export interface IEvent {
   id: number;
   title: string;
@@ -11,4 +13,8 @@ export interface IEvent {
   organizer_id: number;
   created_at: Date;
   updated_at: Date;
+}
+
+export interface IEventWithOrganizer extends IEvent {
+  organizer: Pick<IUser, "id" | "name" | "email">;
 }

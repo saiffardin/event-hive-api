@@ -8,6 +8,7 @@ import { createEventZodSchema } from "./event.validation";
 const router = Router();
 
 router.get("/", EventController.getAllEvents);
+router.get("/:id", EventController.getEventById);
 
 router.post(
   "/",

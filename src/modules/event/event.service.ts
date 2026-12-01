@@ -1,5 +1,7 @@
 import { pool } from "../../config/db";
-import type { IEvent } from "./event.interface";
+import { AppError } from "../../utils/AppError";
+import { parseId } from "../../utils/parseId";
+import type { IEvent, IEventWithOrganizer } from "./event.interface";
 import type { CreateEventZodType } from "./event.validation";
 
 const createEvent = async (
@@ -29,14 +31,10 @@ const createEvent = async (
   return result.rows[0]!;
 };
 
-// Escape LIKE wildcards so a search for "100%" or "my_event" matches literally
 const escapeLikePattern = (value: string): string =>
   value.replace(/[\\%_]/g, "\\$&");
 
-// searchQuery is the raw req.query.search value (string, array, object or undefined)
 const getAllEvents = async (searchQuery: unknown): Promise<IEvent[]> => {
-  // Only a single string is a usable search; anything else (missing,
-  // repeated ?search=a&search=b, blank) means "no search"
   const search = typeof searchQuery === "string" ? searchQuery.trim() : "";
 
   if (search) {
@@ -55,7 +53,49 @@ const getAllEvents = async (searchQuery: unknown): Promise<IEvent[]> => {
   return result.rows;
 };
 
+const getEventById = async (idParam: unknown): Promise<IEventWithOrganizer> => {
+  const id = parseId(idParam);
+
+  type resultType = IEvent & {
+    organizer_name: string;
+    organizer_email: string;
+  };
+
+  const result = await pool.query<resultType>(
+    `SELECT
+      e.*,
+      u.name AS organizer_name,
+      u.email AS organizer_email
+    FROM events e
+    JOIN users u 
+    ON u.id = e.organizer_id
+    WHERE e.id = $1`,
+    [id],
+  );
+
+  const row = result.rows[0];
+
+  if (!row) {
+    throw new AppError(404, "Event not found");
+  }
+
+  const { organizer_name, organizer_email, created_at, updated_at, ...event } =
+    row;
+
+  return {
+    ...event,
+    organizer: {
+      id: event.organizer_id,
+      name: organizer_name,
+      email: organizer_email,
+    },
+    created_at,
+    updated_at,
+  };
+};
+
 export const EventService = {
   createEvent,
   getAllEvents,
+  getEventById,
 };
