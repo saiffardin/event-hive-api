@@ -12,6 +12,18 @@ const createBooking = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
+const getUserBookings = async (req: Request, res: Response): Promise<void> => {
+  // Only the logged-in user's own bookings (id from the token)
+  const bookings = await BookingService.getUserBookings(req.user!.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Bookings retrieved successfully",
+    data: bookings,
+  });
+};
+
 export const BookingController = {
   createBooking,
+  getUserBookings,
 };

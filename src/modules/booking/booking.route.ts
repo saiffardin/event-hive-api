@@ -7,6 +7,9 @@ import { createBookingZodSchema } from "./booking.validation";
 
 const router = Router();
 
+// Any authenticated user
+router.get("/", checkAuth(), BookingController.getUserBookings);
+
 router.post(
   "/",
   checkAuth(UserRole.ATTENDEE, UserRole.ORGANIZER),

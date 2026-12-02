@@ -1,8 +1,9 @@
+import { pool } from "../../config/db";
 import { AppError } from "../../utils/AppError";
 import { withTransaction } from "../../utils/withTransaction";
 import { BookingStatus } from "../../constants/enums";
 import type { IEvent } from "../event/event.interface";
-import type { IBooking } from "./booking.interface";
+import type { IBooking, IUserBooking } from "./booking.interface";
 import type { CreateBookingZodType } from "./booking.validation";
 
 const createBooking = async (
@@ -69,6 +70,52 @@ const createBooking = async (
   });
 };
 
+const getUserBookings = async (userId: number): Promise<IUserBooking[]> => {
+  type resultType = Pick<
+    IBooking,
+    "id" | "tickets_booked" | "total_price" | "status" | "created_at"
+  > & {
+    event_id: number;
+    event_title: string;
+    event_date: Date;
+    event_location: string;
+  };
+
+  const result = await pool.query<resultType>(
+    `SELECT
+      b.id,
+      b.tickets_booked,
+      b.total_price,
+      b.status,
+      b.created_at,
+      e.id AS event_id,
+      e.title AS event_title,
+      e.date AS event_date,
+      e.location AS event_location
+    FROM bookings b
+    JOIN events e
+    ON e.id = b.event_id
+    WHERE b.attendee_id = $1
+    ORDER BY b.created_at DESC, b.id DESC`,
+    [userId],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    event: {
+      id: row.event_id,
+      title: row.event_title,
+      date: row.event_date,
+      location: row.event_location,
+    },
+    tickets_booked: row.tickets_booked,
+    total_price: row.total_price,
+    status: row.status,
+    created_at: row.created_at,
+  }));
+};
+
 export const BookingService = {
   createBooking,
+  getUserBookings,
 };

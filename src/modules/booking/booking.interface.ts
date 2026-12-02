@@ -1,4 +1,5 @@
 import type { BookingStatus } from "../../constants/enums";
+import type { IEvent } from "../event/event.interface";
 
 // Row from the bookings table
 export interface IBooking {
@@ -10,4 +11,12 @@ export interface IBooking {
   status: BookingStatus;
   created_at: Date;
   updated_at: Date;
+}
+
+// One item of "my bookings" (spec shape): booking + nested event summary
+export interface IUserBooking extends Pick<
+  IBooking,
+  "id" | "tickets_booked" | "total_price" | "status" | "created_at"
+> {
+  event: Pick<IEvent, "id" | "title" | "date" | "location">;
 }
