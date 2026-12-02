@@ -1,8 +1,13 @@
 import { pool } from "../../config/db";
 import { AppError } from "../../utils/AppError";
 import { parseId } from "../../utils/parseId";
+import { withTransaction } from "../../utils/withTransaction";
+import { BookingStatus } from "../../constants/enums";
 import type { IEvent, IEventWithOrganizer } from "./event.interface";
-import type { CreateEventZodType } from "./event.validation";
+import type {
+  CreateEventZodType,
+  UpdateEventZodType,
+} from "./event.validation";
 
 const createEvent = async (
   payload: CreateEventZodType,
@@ -94,8 +99,87 @@ const getEventById = async (idParam: unknown): Promise<IEventWithOrganizer> => {
   };
 };
 
+const updateEvent = async (
+  idParam: unknown,
+  reqBody: UpdateEventZodType,
+  userId: number,
+): Promise<IEvent> => {
+  const id = parseId(idParam);
+
+  return withTransaction(async (client) => {
+    // FOR UPDATE locks the row so a booking can't change seats mid-update
+    const existing = await client.query<IEvent>(
+      `SELECT * FROM events WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+
+    const event = existing.rows[0];
+
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+
+    if (event.organizer_id !== userId) {
+      throw new AppError(403, "You can only update your own events");
+    }
+
+    // Calculate available seats only when total_seats changes
+    let newAvailableSeats: number | null = null;
+
+    // Seat adjustment: available = new total - confirmed tickets sold
+    if (reqBody.total_seats !== undefined) {
+      const soldResult = await client.query<{ sold: string }>(
+        `SELECT COALESCE(SUM(tickets_booked), 0) AS sold
+         FROM bookings
+         WHERE event_id = $1 AND status = $2`,
+        [id, BookingStatus.CONFIRMED],
+      );
+
+      const sold = Number(soldResult.rows[0]!.sold);
+      newAvailableSeats = reqBody.total_seats - sold;
+
+      if (newAvailableSeats < 0) {
+        throw new AppError(
+          400,
+          `Total seats cannot be lower than tickets already sold (${sold})`,
+        );
+      }
+    }
+
+    const updated = await client.query<IEvent>(
+      `UPDATE events
+       SET
+         title = COALESCE($1, title),
+         description = COALESCE($2, description),
+         category = COALESCE($3, category),
+         date = COALESCE($4, date),
+         location = COALESCE($5, location),
+         total_seats = COALESCE($6, total_seats),
+         price = COALESCE($7, price),
+         available_seats = COALESCE($8, available_seats),
+         updated_at = NOW()
+       WHERE id = $9
+       RETURNING *`,
+      [
+        reqBody.title,
+        reqBody.description,
+        reqBody.category,
+        reqBody.date,
+        reqBody.location,
+        reqBody.total_seats,
+        reqBody.price,
+        newAvailableSeats,
+        id,
+      ],
+    );
+
+    return updated.rows[0]!;
+  });
+};
+
 export const EventService = {
   createEvent,
   getAllEvents,
   getEventById,
+  updateEvent,
 };

@@ -3,7 +3,7 @@ import { EventController } from "./event.controller";
 import { checkAuth } from "../../middlewares/checkAuth";
 import { validateZodRequest } from "../../middlewares/validateZodRequest";
 import { UserRole } from "../../constants/enums";
-import { createEventZodSchema } from "./event.validation";
+import { createEventZodSchema, updateEventZodSchema } from "./event.validation";
 
 const router = Router();
 
@@ -15,6 +15,13 @@ router.post(
   checkAuth(UserRole.ORGANIZER),
   validateZodRequest(createEventZodSchema),
   EventController.createEvent,
+);
+
+router.patch(
+  "/:id",
+  checkAuth(UserRole.ORGANIZER),
+  validateZodRequest(updateEventZodSchema),
+  EventController.updateEvent,
 );
 
 export const EventRoutes = router;

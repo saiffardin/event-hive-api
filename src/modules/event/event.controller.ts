@@ -31,8 +31,23 @@ const getEventById = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
+const updateEvent = async (req: Request, res: Response): Promise<void> => {
+  const event = await EventService.updateEvent(
+    req.params.id,
+    req.body,
+    req.user!.id,
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Event updated successfully",
+    data: event,
+  });
+};
+
 export const EventController = {
   createEvent,
   getAllEvents,
   getEventById,
+  updateEvent,
 };

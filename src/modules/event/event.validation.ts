@@ -37,3 +37,12 @@ export const createEventZodSchema = z.object({
 });
 
 export type CreateEventZodType = z.infer<typeof createEventZodSchema>;
+
+// Same rules as create, but every field is optional (at least one required)
+export const updateEventZodSchema = createEventZodSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    error: "At least one field must be provided for update",
+  });
+
+export type UpdateEventZodType = z.infer<typeof updateEventZodSchema>;
