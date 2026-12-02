@@ -1,0 +1,17 @@
+import { Router } from "express";
+import { BookingController } from "./booking.controller";
+import { checkAuth } from "../../middlewares/checkAuth";
+import { validateZodRequest } from "../../middlewares/validateZodRequest";
+import { UserRole } from "../../constants/enums";
+import { createBookingZodSchema } from "./booking.validation";
+
+const router = Router();
+
+router.post(
+  "/",
+  checkAuth(UserRole.ATTENDEE, UserRole.ORGANIZER),
+  validateZodRequest(createBookingZodSchema),
+  BookingController.createBooking,
+);
+
+export const BookingRoutes = router;
