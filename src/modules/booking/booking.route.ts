@@ -17,4 +17,7 @@ router.post(
   BookingController.createBooking,
 );
 
+// Any authenticated user who owns the booking (checked in the service)
+router.patch("/:id/cancel", checkAuth(), BookingController.cancelBooking);
+
 export const BookingRoutes = router;

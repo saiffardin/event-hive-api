@@ -1,6 +1,7 @@
 import { pool } from "../../config/db";
 import { AppError } from "../../utils/AppError";
 import { withTransaction } from "../../utils/withTransaction";
+import { parseId } from "../../utils/parseId";
 import { BookingStatus } from "../../constants/enums";
 import type { IEvent } from "../event/event.interface";
 import type { IBooking, IUserBooking } from "./booking.interface";
@@ -115,7 +116,76 @@ const getUserBookings = async (userId: number): Promise<IUserBooking[]> => {
   }));
 };
 
+const cancelBooking = async (
+  idParam: unknown,
+  userId: number,
+): Promise<IBooking> => {
+  const id = parseId(idParam);
+
+  return withTransaction(async (client) => {
+    // FOR UPDATE: two cancel requests for the same booking can't both succeed
+    const bookingResult = await client.query<IBooking>(
+      `SELECT * FROM bookings WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+
+    const booking = bookingResult.rows[0];
+
+    // 1. Exists (404), then belongs to this user (403)
+    if (!booking) {
+      throw new AppError(404, "Booking not found");
+    }
+
+    if (booking.attendee_id !== userId) {
+      throw new AppError(403, "You can only cancel your own bookings");
+    }
+
+    // 2. Already cancelled
+    if (booking.status === BookingStatus.CANCELLED) {
+      throw new AppError(409, "Booking is already cancelled");
+    }
+
+    // 3. Event must not have started yet (event row locked: seats change below)
+    const eventResult = await client.query<Pick<IEvent, "date">>(
+      `SELECT date FROM events WHERE id = $1 FOR UPDATE`,
+      [booking.event_id],
+    );
+
+    const event = eventResult.rows[0]!;
+
+    if (event.date.getTime() <= Date.now()) {
+      throw new AppError(
+        400,
+        "Cannot cancel a booking after the event has started",
+      );
+    }
+
+    // 4. Cancel the booking and give the seats back
+    const updatedResult = await client.query<IBooking>(
+      `UPDATE bookings
+       SET
+        status = $1,
+        updated_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [BookingStatus.CANCELLED, id],
+    );
+
+    await client.query(
+      `UPDATE events
+       SET
+        available_seats = available_seats + $1,
+        updated_at = NOW()
+       WHERE id = $2`,
+      [booking.tickets_booked, booking.event_id],
+    );
+
+    return updatedResult.rows[0]!;
+  });
+};
+
 export const BookingService = {
   createBooking,
   getUserBookings,
+  cancelBooking,
 };
