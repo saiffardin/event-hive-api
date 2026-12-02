@@ -177,9 +177,50 @@ const updateEvent = async (
   });
 };
 
+const deleteEvent = async (idParam: unknown, userId: number): Promise<void> => {
+  const id = parseId(idParam);
+
+  await withTransaction(async (client) => {
+    // FOR UPDATE: no new booking can slip in between the check and the delete
+    const existing = await client.query<IEvent>(
+      `SELECT * FROM events WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+
+    const event = existing.rows[0];
+
+    // 404 first, then 403 (spec)
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+
+    if (event.organizer_id !== userId) {
+      throw new AppError(403, "You can only delete your own events");
+    }
+
+    const confirmed = await client.query(
+      `SELECT 1 FROM bookings 
+      WHERE event_id = $1 AND status = $2 
+      LIMIT 1`,
+      [id, BookingStatus.CONFIRMED],
+    );
+
+    if (confirmed.rowCount) {
+      throw new AppError(
+        400,
+        "Cannot delete an event that has confirmed bookings",
+      );
+    }
+
+    // Cancelled bookings are removed automatically (ON DELETE CASCADE)
+    await client.query(`DELETE FROM events WHERE id = $1`, [id]);
+  });
+};
+
 export const EventService = {
   createEvent,
   getAllEvents,
   getEventById,
   updateEvent,
+  deleteEvent,
 };
